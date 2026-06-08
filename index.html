@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mon Traducteur 🇫🇷</title>
+<style>
+  :root {
+    --bg: #f7f4ef;
+    --card: #ffffff;
+    --ink: #1f2430;
+    --muted: #6b7280;
+    --accent: #2d5bd1;
+    --accent-soft: #e8eeff;
+    --border: #e3ddd2;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 24px 16px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  h1 { font-size: 1.5rem; margin: 0; }
+  h1 span { font-size: 1rem; color: var(--muted); font-weight: 400; }
+  .gear {
+    background: none; border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 12px; cursor: pointer; font-size: 1rem;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px; margin-bottom: 16px;
+  }
+  .dirToggle { display: flex; gap: 8px; margin-bottom: 12px; }
+  .dirToggle button {
+    flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--card); cursor: pointer; font-size: 0.95rem; font-weight: 500;
+  }
+  .dirToggle button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  textarea {
+    width: 100%; min-height: 110px; border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px; font-size: 1rem; font-family: inherit; resize: vertical; background: #fcfbf9;
+  }
+  textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .dropzone {
+    margin-top: 10px; border: 2px dashed var(--border); border-radius: 10px;
+    padding: 18px; text-align: center; color: var(--muted); font-size: 0.9rem;
+    cursor: pointer; transition: all .15s;
+  }
+  .dropzone.drag { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .preview { position: relative; margin-top: 10px; display: none; }
+  .preview img { max-width: 100%; max-height: 260px; border-radius: 10px; border: 1px solid var(--border); }
+  .preview button {
+    position: absolute; top: 6px; left: 6px; background: rgba(0,0,0,.65); color: #fff;
+    border: none; border-radius: 8px; padding: 4px 10px; cursor: pointer; font-size: .85rem;
+  }
+  .go {
+    width: 100%; margin-top: 12px; padding: 14px; font-size: 1.05rem; font-weight: 600;
+    background: var(--accent); color: #fff; border: none; border-radius: 10px; cursor: pointer;
+  }
+  .go:disabled { opacity: .5; cursor: not-allowed; }
+  .result { white-space: pre-wrap; font-size: 1.05rem; line-height: 1.55; }
+  .result.placeholder { color: var(--muted); font-style: italic; }
+  .copyBtn {
+    margin-top: 10px; background: none; border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 14px; cursor: pointer; font-size: .85rem; display: none;
+  }
+  .hist h2 { font-size: 1rem; color: var(--muted); margin: 24px 0 8px; }
+  .histItem {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 8px; font-size: .9rem; cursor: pointer;
+  }
+  .histItem .src { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .histItem .out { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  dialog {
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 22px;
+    max-width: 420px; width: 90%;
+  }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog h2 { margin-top: 0; font-size: 1.15rem; }
+  dialog p { font-size: .88rem; color: var(--muted); }
+  dialog input {
+    width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: .95rem;
+  }
+  dialog .row { display: flex; gap: 8px; margin-top: 14px; justify-content: flex-end; }
+  dialog button { padding: 9px 16px; border-radius: 8px; border: 1px solid var(--border); cursor: pointer; background: var(--card); }
+  dialog button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .err { color: #b3261e; font-size: .9rem; margin-top: 8px; display: none; }
+  .spin { display: inline-block; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Mon Traducteur <span>🇫🇷 ↔ 🇬🇧</span></h1>
+    <button class="gear" id="gearBtn" title="API key settings">⚙️</button>
+  </header>
+
+  <div class="card">
+    <div class="dirToggle">
+      <button id="dirAuto" class="active">✨ Auto-detect</button>
+      <button id="dirFr">FR → EN</button>
+      <button id="dirEn">EN → FR</button>
+    </div>
+    <textarea id="textIn" placeholder="Type or paste text here… or paste a photo directly (Ctrl/Cmd+V)"></textarea>
+    <div class="dropzone" id="drop">📷 Drop a photo here, click to choose one, or just paste a screenshot</div>
+    <input type="file" id="fileIn" accept="image/*" hidden>
+    <div class="preview" id="preview"><button id="clearImg">✕ remove</button><img id="previewImg" alt="image to translate"></div>
+    <button class="go" id="goBtn">Traduire !</button>
+    <div class="err" id="errBox"></div>
+  </div>
+
+  <div class="card">
+    <div class="result placeholder" id="result">Your translation will appear here…</div>
+    <button class="copyBtn" id="copyBtn">📋 Copy</button>
+  </div>
+
+  <div class="hist" id="histWrap" style="display:none">
+    <h2>Recent translations</h2>
+    <div id="histList"></div>
+  </div>
+</div>
+
+<dialog id="keyDialog">
+  <h2>Anthropic API key</h2>
+  <p>Stored only in this browser (localStorage). Get one at <b>console.anthropic.com</b>. It never leaves your device except to call the Claude API directly.</p>
+  <input type="password" id="keyInput" placeholder="sk-ant-…">
+  <div class="row">
+    <button id="keyCancel">Cancel</button>
+    <button class="primary" id="keySave">Save</button>
+  </div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const MODEL = 'claude-sonnet-4-6';
+let direction = 'auto';
+let imageData = null; // {media_type, data}
+
+// ---- API key ----
+const getKey = () => localStorage.getItem('anthropic_key') || '';
+$('gearBtn').onclick = () => { $('keyInput').value = getKey(); $('keyDialog').showModal(); };
+$('keyCancel').onclick = () => $('keyDialog').close();
+$('keySave').onclick = () => {
+  localStorage.setItem('anthropic_key', $('keyInput').value.trim());
+  $('keyDialog').close();
+};
+
+// ---- direction toggle ----
+const dirBtns = { auto: $('dirAuto'), fr: $('dirFr'), en: $('dirEn') };
+Object.entries(dirBtns).forEach(([d, btn]) => btn.onclick = () => {
+  direction = d;
+  Object.values(dirBtns).forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+});
+
+// ---- image handling ----
+function setImage(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const url = e.target.result;
+    imageData = { media_type: file.type, data: url.split(',')[1] };
+    $('previewImg').src = url;
+    $('preview').style.display = 'block';
+    $('drop').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+$('drop').onclick = () => $('fileIn').click();
+$('fileIn').onchange = e => setImage(e.target.files[0]);
+$('clearImg').onclick = () => {
+  imageData = null;
+  $('preview').style.display = 'none';
+  $('drop').style.display = 'block';
+  $('fileIn').value = '';
+};
+['dragover','dragenter'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); $('drop').classList.add('drag'); }));
+['dragleave','drop'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); $('drop').classList.remove('drag'); }));
+$('drop').addEventListener('drop', e => setImage(e.dataTransfer.files[0]));
+document.addEventListener('paste', e => {
+  for (const item of e.clipboardData.items) {
+    if (item.type.startsWith('image/')) { setImage(item.getAsFile()); e.preventDefault(); return; }
+  }
+});
+
+// ---- history ----
+function loadHist() { try { return JSON.parse(localStorage.getItem('hist') || '[]'); } catch { return []; } }
+function renderHist() {
+  const h = loadHist();
+  $('histWrap').style.display = h.length ? 'block' : 'none';
+  $('histList').innerHTML = h.map(item =>
+    `<div class="histItem"><div class="src">${esc(item.src)}</div><div class="out">${esc(item.out)}</div></div>`
+  ).join('');
+  [...$('histList').children].forEach((el, i) => el.onclick = () => {
+    $('result').textContent = h[i].out;
+    $('result').classList.remove('placeholder');
+    $('copyBtn').style.display = 'inline-block';
+  });
+}
+function saveHist(src, out) {
+  const h = loadHist();
+  h.unshift({ src: src.slice(0, 120), out });
+  localStorage.setItem('hist', JSON.stringify(h.slice(0, 15)));
+  renderHist();
+}
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+renderHist();
+
+// ---- translate ----
+function buildPrompt() {
+  const dirText = {
+    auto: 'Detect whether the content is French or English, then translate it to the other language.',
+    fr: 'Translate the French content to English.',
+    en: 'Translate the English content to French.'
+  }[direction];
+  return `You are a translator for a French language student. ${dirText}
+If an image is provided, first read all text in it (printed, handwritten, or in a screenshot), then translate that text.
+Images are often social media screenshots (tweets, Instagram posts, group chats, comments). For those:
+- Translate each post/message/comment separately, keeping the order, formatted as "username: translation" when usernames are visible. Skip UI text like buttons, timestamps, and like counts.
+- French internet slang and texting abbreviations are common (mdr, ptdr, jpp, tkt, wsh, bcp, pk, oklm, verlan like "meuf"/"ouf"). Translate them into natural equivalent English slang (e.g. mdr → lol), and if a slang term is notable, add a brief note in parentheses.
+Respond with ONLY the translation — no preamble, no quotes around it. For French source text you may show the transcribed original on a line starting with "📝 " followed by the translation below.`;
+}
+
+async function translate() {
+  const text = $('textIn').value.trim();
+  if (!text && !imageData) return showErr('Type some text or add a photo first.');
+  const key = getKey();
+  if (!key) { $('keyDialog').showModal(); return; }
+
+  showErr('');
+  $('goBtn').disabled = true;
+  $('goBtn').innerHTML = '<span class="spin">⏳</span> Traduction en cours…';
+
+  const content = [];
+  if (imageData) content.push({ type: 'image', source: { type: 'base64', media_type: imageData.media_type, data: imageData.data } });
+  content.push({ type: 'text', text: text || 'Translate the text in this image.' });
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+        'content-type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        max_tokens: 1500,
+        system: buildPrompt(),
+        messages: [{ role: 'user', content }]
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || `API error (${res.status})`);
+    const out = data.content.map(b => b.text || '').join('').trim();
+    $('result').textContent = out;
+    $('result').classList.remove('placeholder');
+    $('copyBtn').style.display = 'inline-block';
+    saveHist(text || '📷 photo', out);
+  } catch (err) {
+    showErr(err.message.includes('401') || /invalid|authentication/i.test(err.message)
+      ? 'Your API key was rejected — click ⚙️ and check it.'
+      : 'Error: ' + err.message);
+  } finally {
+    $('goBtn').disabled = false;
+    $('goBtn').textContent = 'Traduire !';
+  }
+}
+function showErr(msg) {
+  $('errBox').textContent = msg;
+  $('errBox').style.display = msg ? 'block' : 'none';
+}
+$('goBtn').onclick = translate;
+$('textIn').addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') translate();
+});
+$('copyBtn').onclick = () => {
+  navigator.clipboard.writeText($('result').textContent);
+  $('copyBtn').textContent = '✅ Copied';
+  setTimeout(() => $('copyBtn').textContent = '📋 Copy', 1500);
+};
+</script>
+</body>
+</html>
